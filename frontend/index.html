@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/styles.css?v=83">
 </head>
 <body>
 
@@ -87,7 +87,7 @@
     </div>
 
     <!-- Accordions -->
-    <div class="rail-accordion" id="acc-waiting">
+    <div class="rail-accordion open" id="acc-waiting">
       <button class="acc-head" onclick="this.parentElement.classList.toggle('open')">
         <span>Waiting on me <em class="badge-warn" id="waiting-count">1</em></span>
         <span class="chev">▾</span>
@@ -99,7 +99,7 @@
       </div>
     </div>
 
-    <div class="rail-accordion" id="acc-finished">
+    <div class="rail-accordion open" id="acc-finished">
       <button class="acc-head" onclick="this.parentElement.classList.toggle('open')">
         <span>Finished <em class="badge-grey" id="finished-count">0</em></span>
         <span class="chev">▾</span>
@@ -277,7 +277,7 @@
   </div>
 </div>
 
-<script src="/static/pixel-agents.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/pixel-agents.js?v=83"></script>
+<script src="/static/app.js?v=83"></script>
 </body>
 </html>
