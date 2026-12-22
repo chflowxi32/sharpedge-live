@@ -532,6 +532,31 @@ function connectSSE() {
       setTimeout(refreshAll, 300);
     } catch (e) {}
   });
+  sse.addEventListener('agent_thought', function (ev) {
+    try {
+      const d = JSON.parse(ev.data);
+      if (window.PixelAgents && window.PixelAgents.onThought) window.PixelAgents.onThought(d);
+      appendLog(d.agent || 'muse', 'info', '💭 ' + (d.thought || ''));
+    } catch (e) {}
+  });
+  sse.addEventListener('agent_tool', function (ev) {
+    try {
+      const d = JSON.parse(ev.data);
+      if (window.PixelAgents && window.PixelAgents.onTool) window.PixelAgents.onTool(d);
+    } catch (e) {}
+  });
+  sse.addEventListener('agent_critique', function (ev) {
+    try {
+      const d = JSON.parse(ev.data);
+      if (window.PixelAgents && window.PixelAgents.onCritique) window.PixelAgents.onCritique(d);
+    } catch (e) {}
+  });
+  sse.addEventListener('agent_handoff', function (ev) {
+    try {
+      const d = JSON.parse(ev.data);
+      if (window.PixelAgents && window.PixelAgents.onHandoff) window.PixelAgents.onHandoff(d);
+    } catch (e) {}
+  });
   sse.addEventListener('heartbeat', function () {
     if (dot) dot.className = 'live-dot connected';
   });
@@ -816,3 +841,85 @@ function renderSimplePredictions() {
     '</div>';
   }).join('');
 }
+
+window.appendLog = appendLog;
+
+
+(function () {
+  var currentAgent = 'auditor';
+  var modal = null;
+
+  function ensureModal() {
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.className = 'muse-chat-modal hidden';
+    modal.id = 'muse-chat-modal';
+    modal.innerHTML =
+      '<div class="muse-chat-header">' +
+        '<span id="muse-chat-title">MUSE AGENT</span>' +
+        '<button id="muse-chat-close" class="btn btn-icon">✕</button>' +
+      '</div>' +
+      '<div class="muse-chat-body" id="muse-chat-body"></div>' +
+      '<div class="muse-chat-footer">' +
+        '<input id="muse-chat-input" placeholder="Ask: Why refuted? Best upcoming? Underdog bias?" />' +
+        '<button id="muse-chat-send" class="btn btn-primary">Send</button>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.querySelector('#muse-chat-close').addEventListener('click', function () {
+      modal.classList.add('hidden');
+    });
+    var sendBtn = modal.querySelector('#muse-chat-send');
+    var input = modal.querySelector('#muse-chat-input');
+    sendBtn.addEventListener('click', function () { sendMessage(input.value); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendMessage(input.value); });
+    return modal;
+  }
+
+  function addMsg(role, text, tools) {
+    var body = modal.querySelector('#muse-chat-body');
+    var div = document.createElement('div');
+    div.className = 'muse-msg ' + role;
+    div.textContent = text;
+    if (tools && tools.length) {
+      var t = document.createElement('div');
+      t.className = 'muse-msg-tools';
+      t.textContent = 'tools: ' + tools.join(', ');
+      div.appendChild(t);
+    }
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function sendMessage(text) {
+    var q = (text || '').trim();
+    if (!q) return;
+    var input = modal.querySelector('#muse-chat-input');
+    input.value = '';
+    addMsg('user', q);
+    addMsg('agent', 'Thinking with live data...');
+    fetch('/api/agents/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent: currentAgent, message: q }),
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var body = modal.querySelector('#muse-chat-body');
+      body.removeChild(body.lastChild);
+      addMsg('agent', d.reply || 'No reply', d.tools_used || []);
+    }).catch(function (e) {
+      var body = modal.querySelector('#muse-chat-body');
+      body.removeChild(body.lastChild);
+      addMsg('agent', 'Error: ' + String(e));
+    });
+  }
+
+  window.MuseChat = {
+    open: function (agent) {
+      ensureModal();
+      currentAgent = agent || 'auditor';
+      modal.classList.remove('hidden');
+      modal.querySelector('#muse-chat-title').textContent = 'MUSE · ' + currentAgent.toUpperCase();
+      addMsg('agent', 'Hi, I am pixel agent ' + currentAgent + '. Ask me about verdict, matches, fees, underdog bias, sample gate, or source health.');
+    },
+    close: function () { if (modal) modal.classList.add('hidden'); },
+  };
+})();

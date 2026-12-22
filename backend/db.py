@@ -1,4 +1,4 @@
-"""SQLite cache for Phase 3: sources, live markets, logs."""
+"""SQLite cache + agent memory."""
 from __future__ import annotations
 import json
 import os
@@ -65,9 +65,49 @@ def init_db() -> None:
         level TEXT,
         message TEXT
     );
+    CREATE TABLE IF NOT EXISTS agent_memory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts TEXT,
+        agent TEXT,
+        kind TEXT,
+        content_json TEXT
+    );
     """)
     conn.commit()
     conn.close()
+
+
+def save_memory(agent: str, kind: str, content: dict):
+    conn = connect()
+    conn.execute(
+        "INSERT INTO agent_memory (ts, agent, kind, content_json) VALUES (?, ?, ?, ?)",
+        (now_iso(), agent, kind, json.dumps(content)),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_memories(agent: str | None = None, limit: int = 50):
+    conn = connect()
+    if agent:
+        rows = conn.execute(
+            "SELECT * FROM agent_memory WHERE agent = ? ORDER BY id DESC LIMIT ?",
+            (agent, limit),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM agent_memory ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["content"] = json.loads(d.pop("content_json") or "{}")
+        except Exception:
+            d["content"] = {}
+        out.append(d)
+    return out
 
 
 def upsert_source(name, url, status, last_fetch_ts=None, row_count=None, error=None, notes=None):
@@ -121,9 +161,8 @@ def upsert_market(m: dict):
 def _row_to_market(r: sqlite3.Row) -> dict:
     d = dict(r)
     for key in ("sharp_odds_json", "shin_fair_prob_json", "flags_json", "source_urls_json", "unverified_json", "live_book_json"):
-        src = key
         dst = key.replace("_json", "")
-        raw = d.pop(src, None)
+        raw = d.pop(key, None)
         d[dst] = json.loads(raw) if raw else None
     d["live_verified"] = bool(d.get("live_verified"))
     return d
@@ -131,8 +170,7 @@ def _row_to_market(r: sqlite3.Row) -> dict:
 
 def get_markets(league=None, status=None, favorites_only=False, limit=200, offset=0):
     conn = connect()
-    where = []
-    params = []
+    where, params = [], []
     if league:
         where.append("league = ?")
         params.append(league)
@@ -147,7 +185,7 @@ def get_markets(league=None, status=None, favorites_only=False, limit=200, offse
     rows = [_row_to_market(r) for r in conn.execute(sql, params).fetchall()]
     conn.close()
     if favorites_only:
-        rows = [r for r in rows if r.get("pm_prob", 0) >= 0.5]
+        rows = [r for r in rows if (r.get("pm_prob") or 0) >= 0.5]
     return rows
 
 

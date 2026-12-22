@@ -3,74 +3,29 @@
 (function () {
   const SPRITES = {
     scout: [
-      "....TTTT....",
-      "...TCCCC T...",
-      "..TCCKCCKC T.",
-      "..TCCCCCCC T.",
-      "...TSSSSS T..",
-      "..TTGGGGGTT..",
-      ".TGGGGGGGGGT.",
-      ".TGGGGGGGGGT.",
-      "..TGGGGGGG T.",
-      "...SSSSSS....",
-      "...S....S....",
-      "..TT....TT..."
+      "....TTTT....", "...TCCCC T...", "..TCCKCCKC T.", "..TCCCCCCC T.",
+      "...TSSSSS T..", "..TTGGGGGTT..", ".TGGGGGGGGGT.", ".TGGGGGGGGGT.",
+      "..TGGGGGGG T.", "...SSSSSS....", "...S....S....", "..TT....TT..."
     ],
     sharp_quant: [
-      "....VVVV....",
-      "...VVVVVV...",
-      "..VVKVVKV V..",
-      "..VVVVVVVVV..",
-      "...VSSSSSV...",
-      "..VPPPVPPPV..",
-      ".VPPPVVVPPPV.",
-      ".VPPPVVVPPPV.",
-      "..VPPPVPPPV..",
-      "...SSSSSS....",
-      "...S....S....",
-      "..VV....VV..."
+      "....VVVV....", "...VVVVVV...", "..VVKVVKV V..", "..VVVVVVVVV..",
+      "...VSSSSSV...", "..VPPPVPPPV..", ".VPPPVVVPPPV.", ".VPPPVVVPPPV.",
+      "..VPPPVPPPV..", "...SSSSSS....", "...S....S....", "..VV....VV..."
     ],
     trainer: [
-      "....AAAA....",
-      "...AAAAAA...",
-      "..AAKAAKAA..",
-      "..AAAAAAAA..",
-      "...ASSSSA...",
-      "..AEEEEEEA..",
-      ".AEEEEEEEEA.",
-      ".AEEEEEEEEA.",
-      "..AEEEEEEA..",
-      "...SSSSSS...",
-      "...S....S...",
-      "..AA....AA.."
+      "....AAAA....", "...AAAAAA...", "..AAKAAKAA..", "..AAAAAAAA..",
+      "...ASSSSA...", "..AEEEEEEA..", ".AEEEEEEEEA.", ".AEEEEEEEEA.",
+      "..AEEEEEEA..", "...SSSSSS...", "...S....S...", "..AA....AA.."
     ],
     auditor: [
-      "....RRRR....",
-      "...RRRRRR...",
-      "..RRKRRKRR..",
-      "..RRRRRRRR..",
-      "...RSSSSR...",
-      "..RRRRRRRR..",
-      ".RRRYYYYRRR.",
-      ".RRRYRRYRRR.",
-      "..RRRYYRRR..",
-      "...SSSSSS...",
-      "...S....S...",
-      "..RR....RR.."
+      "....RRRR....", "...RRRRRR...", "..RRKRRKRR..", "..RRRRRRRR..",
+      "...RSSSSR...", "..RRRRRRRR..", ".RRRYYYYRRR.", ".RRRYRRYRRR.",
+      "..RRRYYRRR..", "...SSSSSS...", "...S....S...", "..RR....RR.."
     ],
     gatekeeper: [
-      "....BBBB....",
-      "...BBBBBB...",
-      "..BBKBBKBB..",
-      "..BBBBBBBB..",
-      "...BSSSSB...",
-      "..BBSSSSBB..",
-      ".BBSSGGSSBB.",
-      ".BBSSGGSSBB.",
-      "..BBSSSSBB..",
-      "...SSSSSS...",
-      "...S....S...",
-      "..BB....BB.."
+      "....BBBB....", "...BBBBBB...", "..BBKBBKBB..", "..BBBBBBBB..",
+      "...BSSSSB...", "..BBSSSSBB..", ".BBSSGGSSBB.", ".BBSSGGSSBB.",
+      "..BBSSSSBB..", "...SSSSSS...", "...S....S...", "..BB....BB.."
     ]
   };
 
@@ -93,12 +48,12 @@
 
   const state = {};
   AGENTS.forEach(function (a) {
-    state[a] = { status: 'idle', progress: 0, step: 'waiting', tick: Math.random() * 10 };
+    state[a] = { status: 'idle', progress: 0, step: 'waiting', thought: '', tool: '', critique: '', confidence: 0, tick: Math.random() * 10 };
   });
 
   let canvases = {};
 
-  function drawSprite(ctx, agent, frame, status) {
+  function drawSprite(ctx, agent, frame, st) {
     const grid = SPRITES[agent] || SPRITES.scout;
     const pal = PALETTES[agent] || PALETTES.scout;
     const scale = 5;
@@ -107,17 +62,16 @@
 
     ctx.clearRect(0, 0, w + 10, h + 14);
     ctx.imageSmoothingEnabled = false;
-
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(8, h - 2, w - 4, 4);
 
     let dx = 0, dy = 0;
-    if (status === 'working') {
+    if (st.status === 'working' || st.status === 'thinking') {
       dy = Math.sin(frame * 0.45) > 0 ? -2 : 0;
       dx = Math.sin(frame * 0.3) * 1;
-    } else if (status === 'passed') {
+    } else if (st.status === 'passed') {
       dy = Math.abs(Math.sin(frame * 0.35)) * -4;
-    } else if (status === 'blocked' || status === 'error') {
+    } else if (st.status === 'blocked' || st.status === 'error') {
       dx = Math.sin(frame * 1.8) * 2;
     } else {
       dy = Math.sin(frame * 0.08) > 0.9 ? -1 : 0;
@@ -136,24 +90,35 @@
       }
     }
 
-    if (status === 'working') {
+    // Muse thinking dots / spark above head
+    if (st.status === 'working' || st.status === 'thinking') {
       ctx.fillStyle = '#38BDF8';
-      const lx = ox + w - 4;
-      const ly = oy + h * 0.55 + (frame % 4) * 2;
-      ctx.fillRect(lx, ly, 4, 4);
+      for (let d = 0; d < 3; d++) {
+        const ph = (frame + d * 3) % 9;
+        if (ph < 5) {
+          ctx.fillRect(ox + 10 + d * 7, oy - 4 - (ph % 3), 4, 4);
+        }
+      }
     }
 
-    if (status === 'passed') {
+    // Tool wrench pixel if tool active
+    if (st.tool) {
+      ctx.fillStyle = '#F59E0B';
+      ctx.fillRect(ox + w - 6, oy + h * 0.55, 6, 4);
+      ctx.fillRect(ox + w - 4, oy + h * 0.55 - 4, 3, 4);
+    }
+
+    if (st.status === 'passed') {
       ctx.fillStyle = '#10B981';
       ctx.fillRect(w - 6, 0, 6, 6);
-    } else if (status === 'blocked' || status === 'error') {
+    } else if (st.status === 'blocked' || st.status === 'error') {
       ctx.fillStyle = '#F43F5E';
       ctx.fillRect(w - 6, 0, 6, 6);
       ctx.fillStyle = '#0B1220';
       ctx.fillRect(w - 4, 2, 2, 2);
-    } else if (status === 'working') {
+    } else if (st.critique) {
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(w - 5, 1, 4, 4);
+      ctx.fillRect(w - 6, 1, 5, 5);
     }
   }
 
@@ -169,12 +134,14 @@
       '</div>' +
       AGENTS.map(function (a) {
         return (
-          '<div class="pixel-station" data-agent="' + a + '">' +
+          '<div class="pixel-station" data-agent="' + a + '" title="Click to talk to ' + LABELS[a] + '">' +
             '<div class="pixel-bubble" id="bubble-' + a + '">waiting</div>' +
-            '<canvas class="pixel-canvas" id="canvas-' + a + '" width="86" height="82"></canvas>' +
+            '<div class="pixel-thought hidden" id="thought-' + a + '"></div>' +
+            '<canvas class="pixel-canvas" id="canvas-' + a + '" width="86" height="96"></canvas>' +
             '<div class="pixel-desk"></div>' +
             '<div class="agent-name">' + LABELS[a] + '</div>' +
             '<div class="agent-status" id="status-' + a + '">IDLE · 0%</div>' +
+            '<div class="pixel-tool" id="tool-' + a + '"></div>' +
           '</div>'
         );
       }).join('');
@@ -183,32 +150,105 @@
     AGENTS.forEach(function (a) {
       const c = document.getElementById('canvas-' + a);
       if (c) canvases[a] = c.getContext('2d');
-    });
-  }
-
-  function updatePixelAgents(incoming) {
-    if (!document.getElementById('canvas-scout')) { buildPixelRoom(); }
-    if (!incoming) return;
-    Object.keys(incoming).forEach(function (name) {
-      if (!state[name]) state[name] = { status: 'idle', progress: 0, step: 'waiting', tick: 0 };
-      const d = incoming[name];
-      state[name].status = d.status || 'idle';
-      state[name].progress = d.progress || 0;
-      state[name].step = d.step || d.status || '';
-
-      const stEl = document.getElementById('status-' + name);
-      const bubEl = document.getElementById('bubble-' + name);
-      const station = document.querySelector('.pixel-station[data-agent="' + name + '"]');
-      if (stEl) stEl.textContent = (state[name].status || 'IDLE').toUpperCase() + ' · ' + state[name].progress + '%';
-      if (bubEl) bubEl.textContent = (state[name].step || state[name].status).slice(0, 22);
-      if (station) {
-        station.className = 'pixel-station ' + state[name].status;
+      const st = cards.querySelector('.pixel-station[data-agent="' + a + '"]');
+      if (st) {
+        st.addEventListener('click', function () {
+          if (window.MuseChat && typeof window.MuseChat.open === 'function') {
+            window.MuseChat.open(a);
+          }
+        });
       }
     });
   }
 
+  function ensureRoom() {
+    if (!document.getElementById('canvas-scout')) buildPixelRoom();
+  }
+
+  function updatePixelAgents(incoming) {
+    ensureRoom();
+    if (!incoming) return;
+    Object.keys(incoming).forEach(function (name) {
+      if (!state[name]) state[name] = { status: 'idle', progress: 0, step: 'waiting', thought: '', tool: '', critique: '', confidence: 0, tick: 0 };
+      const d = incoming[name];
+      state[name].status = d.status || 'idle';
+      state[name].progress = d.progress || 0;
+      state[name].step = d.step || d.status || '';
+      renderStation(name);
+    });
+  }
+
+  function renderStation(name) {
+    const st = state[name];
+    const stEl = document.getElementById('status-' + name);
+    const bubEl = document.getElementById('bubble-' + name);
+    const thEl = document.getElementById('thought-' + name);
+    const toolEl = document.getElementById('tool-' + name);
+    const station = document.querySelector('.pixel-station[data-agent="' + name + '"]');
+    if (stEl) stEl.textContent = (st.status || 'IDLE').toUpperCase() + ' · ' + st.progress + '%';
+    if (bubEl) bubEl.textContent = (st.step || st.status).slice(0, 24);
+    if (thEl) {
+      if (st.thought) {
+        thEl.classList.remove('hidden');
+        thEl.textContent = '💭 ' + st.thought.slice(0, 70);
+        thEl.title = st.thought;
+      } else if (st.critique) {
+        thEl.classList.remove('hidden');
+        thEl.textContent = '⚡ ' + st.critique.slice(0, 70);
+        thEl.title = st.critique;
+      } else {
+        thEl.classList.add('hidden');
+      }
+    }
+    if (toolEl) toolEl.textContent = st.tool ? ('🔧 ' + st.tool) : '';
+    if (station) {
+      station.className = 'pixel-station ' + st.status + (st.thought ? ' thinking' : '');
+    }
+  }
+
+  function onThought(d) {
+    ensureRoom();
+    if (!d || !state[d.agent]) return;
+    state[d.agent].thought = d.thought || '';
+    state[d.agent].confidence = d.confidence || 0;
+    renderStation(d.agent);
+  }
+
+  function onTool(d) {
+    ensureRoom();
+    if (!d || !state[d.agent]) return;
+    state[d.agent].tool = d.tool || '';
+    renderStation(d.agent);
+    const log = document.getElementById('console-log');
+    if (log && window.appendLog) {
+      window.appendLog(d.agent, d.ok ? 'info' : 'warn', '🔧 ' + d.tool + ' -> ' + (d.result_summary || ''));
+    }
+  }
+
+  function onCritique(d) {
+    ensureRoom();
+    if (!d) return;
+    if (state[d.agent]) {
+      state[d.agent].critique = d.issue || '';
+      renderStation(d.agent);
+    }
+    const log = document.getElementById('console-log');
+    if (log && window.appendLog) {
+      window.appendLog(d.agent, d.severity === 'error' ? 'error' : 'warn', '⚡ critique[' + d.target + ']: ' + d.issue);
+    }
+  }
+
+  function onHandoff(d) {
+    ensureRoom();
+    if (!d) return;
+    const log = document.getElementById('console-log');
+    if (log && window.appendLog) {
+      window.appendLog(d.from + '->' + d.to, 'info', '🤝 ' + d.message);
+    }
+  }
+
   function loop() {
-    const anyWorking = AGENTS.some(function (a) { return state[a].status === 'working'; });
+    const anyWorking = AGENTS.some(function (a) { return state[a].status === 'working' || state[a].status === 'thinking'; });
     const packet = document.getElementById('pixel-packet');
     if (packet) packet.style.opacity = anyWorking ? '1' : '0.15';
 
@@ -219,7 +259,7 @@
         if (c) canvases[a] = c.getContext('2d');
       }
       const ctx = canvases[a];
-      if (ctx) drawSprite(ctx, a, state[a].tick, state[a].status);
+      if (ctx) drawSprite(ctx, a, state[a].tick, state[a]);
     });
     requestAnimationFrame(loop);
   }
@@ -229,6 +269,10 @@
       buildPixelRoom();
       requestAnimationFrame(loop);
     },
-    update: updatePixelAgents
+    update: updatePixelAgents,
+    onThought: onThought,
+    onTool: onTool,
+    onCritique: onCritique,
+    onHandoff: onHandoff
   };
 })();

@@ -1,4 +1,4 @@
-"""Agent base helpers."""
+"""Pipeline context with Muse-style reasoning events."""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -45,3 +45,54 @@ class PipelineContext:
                     "ts": now_iso(),
                 },
             })
+
+    async def think(self, agent: str, thought: str, confidence: int = 80):
+        await self.emit({
+            "event": "agent_thought",
+            "data": {
+                "run_id": self.run_id,
+                "agent": agent,
+                "thought": thought,
+                "confidence": confidence,
+                "ts": now_iso(),
+            },
+        })
+
+    async def tool(self, agent: str, name: str, args: dict, result: Any, ok: bool = True):
+        await self.emit({
+            "event": "agent_tool",
+            "data": {
+                "run_id": self.run_id,
+                "agent": agent,
+                "tool": name,
+                "args": args,
+                "ok": ok,
+                "result_summary": str(result)[:240],
+                "ts": now_iso(),
+            },
+        })
+
+    async def critique(self, agent: str, target: str, issue: str, severity: str = "warn"):
+        await self.emit({
+            "event": "agent_critique",
+            "data": {
+                "run_id": self.run_id,
+                "agent": agent,
+                "target": target,
+                "issue": issue,
+                "severity": severity,
+                "ts": now_iso(),
+            },
+        })
+
+    async def handoff(self, from_agent: str, to_agent: str, message: str):
+        await self.emit({
+            "event": "agent_handoff",
+            "data": {
+                "run_id": self.run_id,
+                "from": from_agent,
+                "to": to_agent,
+                "message": message,
+                "ts": now_iso(),
+            },
+        })

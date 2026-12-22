@@ -300,3 +300,24 @@ def cache_wipe():
         except Exception:
             pass
     return {"status": "ok", "ts": now_iso()}
+
+@app.post("/api/agents/chat")
+async def agents_chat(payload: dict):
+    from backend.agents.muse_core import answer_chat
+    from backend.db import save_memory
+    agent = (payload or {}).get("agent") or "auditor"
+    message = (payload or {}).get("message") or "Why is the verdict refuted?"
+    if agent not in ("scout", "sharp_quant", "trainer", "auditor", "gatekeeper"):
+        agent = "auditor"
+    result = answer_chat(agent, message)
+    try:
+        save_memory(agent, "chat", {"question": message, "reply": result.get("reply", "")[:400]})
+    except Exception:
+        pass
+    return result
+
+
+@app.get("/api/agents/memory")
+def agents_memory(agent: str | None = None, limit: int = 50):
+    from backend.db import get_memories
+    return {"count": len(get_memories(agent=agent, limit=limit)), "memories": get_memories(agent=agent, limit=limit)}
