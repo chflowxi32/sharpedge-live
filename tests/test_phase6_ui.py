@@ -22,9 +22,10 @@ def test_simple_page_tab_and_panel():
 
 def test_pixel_room_not_overwritten_by_agent_render():
     js = client.get("/static/app.js").text
-    # renderAgentCards must return early when PixelAgents exists
     idx = js.find("function renderAgentCards")
     assert idx != -1
-    snippet = js[idx:idx + 350]
+    end = js.find("function showTab", idx)
+    snippet = js[idx:end if end != -1 else idx + 500]
     assert "window.PixelAgents" in snippet
-    assert "return;" in snippet
+    assert "PixelAgents.update" in snippet
+    assert "agent-cards" not in snippet or "innerHTML" not in snippet
