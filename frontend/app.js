@@ -103,6 +103,7 @@ function showTab(tab) {
   document.querySelectorAll('.tab').forEach(function (b) {
     b.classList.toggle('active', b.dataset.tab === tab);
   });
+  if (tab === 'simple' && typeof renderSimplePredictions === 'function') renderSimplePredictions();
   document.querySelectorAll('.tab-panel').forEach(function (p) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
@@ -264,6 +265,7 @@ function renderBacktest() {
 }
 
 function renderPredictions() {
+  if (typeof renderSimplePredictions === 'function') { setTimeout(renderSimplePredictions, 0); }
   const tbody = document.getElementById('predictions-tbody');
   const summary = document.getElementById('predictions-summary');
   if (!tbody) return;
@@ -333,7 +335,10 @@ function renderPredictions() {
 }
 
 function renderAgentCards() {
-  if (window.PixelAgents) { window.PixelAgents.update(agents); }
+  if (window.PixelAgents) {
+    window.PixelAgents.update(agents);
+    return;
+  }
   const container = document.getElementById('agent-cards');
   if (!container) return;
   container.innerHTML = AGENT_ORDER.map(function (name) {

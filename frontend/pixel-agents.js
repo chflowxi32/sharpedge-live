@@ -187,6 +187,7 @@
   }
 
   function updatePixelAgents(incoming) {
+    if (!document.getElementById('canvas-scout')) { buildPixelRoom(); }
     if (!incoming) return;
     Object.keys(incoming).forEach(function (name) {
       if (!state[name]) state[name] = { status: 'idle', progress: 0, step: 'waiting', tick: 0 };
@@ -213,6 +214,10 @@
 
     AGENTS.forEach(function (a) {
       state[a].tick += 1;
+      if (!canvases[a]) {
+        const c = document.getElementById('canvas-' + a);
+        if (c) canvases[a] = c.getContext('2d');
+      }
       const ctx = canvases[a];
       if (ctx) drawSprite(ctx, a, state[a].tick, state[a].status);
     });
