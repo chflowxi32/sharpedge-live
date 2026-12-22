@@ -45,6 +45,7 @@
   <button class="tab active" data-tab="gatherer"><span class="tab-num">01</span> DATA GATHERER</button>
   <button class="tab" data-tab="backtest"><span class="tab-num">02</span> BACKTEST &amp; TRAINING</button>
   <button class="tab" data-tab="predictions"><span class="tab-num">03</span> TODAY'S PREDICTIONS</button>
+  <button class="tab" data-tab="simple"><span class="tab-num">04</span> UPCOMING · SIMPLE WORDS</button>
 </nav>
 
 <main class="tab-content">
@@ -147,6 +148,37 @@
     </div>
   </section>
 
+
+  <section id="panel-simple" class="tab-panel">
+    <div class="simple-hero">
+      <div>
+        <h2 style="font-size:18px;margin-bottom:6px">Upcoming Predictions in Plain English</h2>
+        <p class="muted" style="font-size:13px;max-width:760px">
+          Every card below translates a Polymarket match market into simple probabilities:
+          what the crowd thinks, what the model thinks, and whether there is any value after fees.
+          No jargon, no guarantees.
+        </p>
+      </div>
+      <div class="simple-controls">
+        <label class="checkbox-label"><input type="checkbox" id="simple-upcoming-only" checked> Upcoming only</label>
+        <label class="checkbox-label"><input type="checkbox" id="simple-favorites-only"> Favorites only</label>
+        <select id="simple-sort">
+          <option value="kickoff">Sort: Closest kickoff</option>
+          <option value="prob">Sort: Highest probability</option>
+          <option value="edge">Sort: Biggest edge</option>
+        </select>
+        <button id="btn-simple-refresh" class="btn">↻ Refresh</button>
+      </div>
+    </div>
+    <div id="simple-gate-note" class="simple-gate-note"></div>
+    <div id="simple-grid" class="simple-grid">
+      <div class="empty-state">
+        <div class="empty-title">Loading upcoming matches…</div>
+        <div class="empty-desc">Click Run Full Pipeline below to fetch and score live Polymarket sports markets.</div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer class="agent-console" id="agent-console">
@@ -182,6 +214,7 @@
   </div>
 </div>
 
+<script src="/static/pixel-agents.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

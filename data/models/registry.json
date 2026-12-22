@@ -3,29 +3,29 @@
     {
       "version": "v1",
       "desc": "Elo + Shin baseline",
-      "trained_through": "2526",
-      "oos_brier": 0.19179,
+      "trained_through": "2425",
+      "oos_brier": 0.18518,
       "blend_weight": 0.4,
       "artifact": "",
-      "created_ts": "2026-12-22T17:39:34.658460+00:00"
+      "created_ts": "2026-12-22T17:50:18.847676+00:00"
     },
     {
       "version": "v2",
       "desc": "Calibrated logistic tilt",
-      "trained_through": "2526",
-      "oos_brier": 0.19247,
+      "trained_through": "2425",
+      "oos_brier": 0.18612,
       "blend_weight": 0.6,
       "artifact": "",
-      "created_ts": "2026-12-22T17:39:34.658770+00:00"
+      "created_ts": "2026-12-22T17:50:18.848092+00:00"
     },
     {
       "version": "v3",
       "desc": "Poisson / Dixon-Coles",
-      "trained_through": "2526",
-      "oos_brier": 0.20059,
+      "trained_through": "2425",
+      "oos_brier": 0.1951,
       "blend_weight": 0.0,
       "artifact": "",
-      "created_ts": "2026-12-22T17:39:34.659064+00:00"
+      "created_ts": "2026-12-22T17:50:18.849458+00:00"
     }
   ]
 }

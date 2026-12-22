@@ -333,6 +333,7 @@ function renderPredictions() {
 }
 
 function renderAgentCards() {
+  if (window.PixelAgents) { window.PixelAgents.update(agents); }
   const container = document.getElementById('agent-cards');
   if (!container) return;
   container.innerHTML = AGENT_ORDER.map(function (name) {
@@ -398,6 +399,7 @@ async function refreshPredictions() {
       predictionsData = null;
       updateGateBanner({ blocked: true, reasons: ['no_predictions_yet'] });
       renderPredictions();
+  renderSimplePredictions();
       return;
     }
     const d = await r.json();
@@ -405,9 +407,11 @@ async function refreshPredictions() {
     updateHeaderVerdict(d.verdict);
     updateGateBanner(d.hard_gate || { blocked: true, reasons: ['unknown'] });
     renderPredictions();
+  renderSimplePredictions();
   } catch (e) {
     predictionsData = null;
     renderPredictions();
+  renderSimplePredictions();
   }
 }
 
@@ -675,8 +679,135 @@ function init() {
     if (e.key === 'Escape') modal.classList.add('hidden');
   });
 
-  connectSSE();
+  ['simple-upcoming-only','simple-favorites-only','simple-sort'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('change', renderSimplePredictions); });
+var sr = document.getElementById('btn-simple-refresh'); if (sr) sr.addEventListener('click', refreshPredictions);
+connectSSE();
   refreshAll();
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', function() { init(); if (window.PixelAgents) window.PixelAgents.init(); });
+
+
+function plainStatusText(status, blocked) {
+  var s = String(status || 'UNKNOWN');
+  if (blocked && s === 'QUALIFIED_DEGRADED') return 'Blocked by backtest gate — research only';
+  if (s === 'QUALIFIED_DEGRADED') return 'Strongest candidate (verify live order book first)';
+  if (s === 'WATCH') return 'Watchlist — small edge, fees may eat it';
+  if (s === 'EXCLUDED_NO_SHARP_LINE') return 'No live sharp bookmaker line available';
+  if (s === 'EXCLUDED_STALE_TS') return 'Price timestamp too old vs sharp line';
+  if (s === 'EXCLUDED_LOW_EV') return 'No value left after fees and spread';
+  if (s === 'EXCLUDED_UNDERDOG_BIAS') return 'Excluded — underdog bias flag';
+  if (s === 'EXCLUDED_ANOMALY') return 'Excluded — unusual price movement';
+  if (s === 'EXCLUDED_INSUFFICIENT_MODEL') return 'No calibrated model available yet';
+  return s.replace(/_/g, ' ').toLowerCase();
+}
+
+function renderSimplePredictions() {
+  var grid = document.getElementById('simple-grid');
+  var gateNote = document.getElementById('simple-gate-note');
+  if (!grid) return;
+
+  if (!predictionsData || !predictionsData.rows) {
+    if (gateNote) {
+      gateNote.className = 'simple-gate-note';
+      gateNote.textContent = 'No predictions loaded yet. Click Run Full Pipeline at the bottom.';
+    }
+    grid.innerHTML = '<div class="empty-state"><div class="empty-title">No upcoming matches yet</div><div class="empty-desc">Run the pipeline to fetch live Polymarket sports markets.</div></div>';
+    return;
+  }
+
+  var rows = predictionsData.rows.slice();
+  var upcomingOnly = document.getElementById('simple-upcoming-only') ? document.getElementById('simple-upcoming-only').checked : true;
+  var favOnly = document.getElementById('simple-favorites-only') ? document.getElementById('simple-favorites-only').checked : false;
+  var sortBy = document.getElementById('simple-sort') ? document.getElementById('simple-sort').value : 'kickoff';
+  var hg = predictionsData.hard_gate || {};
+  var blocked = !!hg.blocked;
+
+  var now = Date.now();
+  rows = rows.filter(function (r) {
+    if (favOnly && Number(r.pm_prob || 0) < 0.5) return false;
+    if (upcomingOnly && r.kickoff_ts) {
+      var t = Date.parse(r.kickoff_ts);
+      if (!isNaN(t) && t < now - 86400000 * 2) return false;
+    }
+    return true;
+  });
+
+  rows.sort(function (a, b) {
+    if (sortBy === 'prob') return Number(b.blended_prob || 0) - Number(a.blended_prob || 0);
+    if (sortBy === 'edge') return Number(b.edge_pp || -99) - Number(a.edge_pp || -99);
+    var ta = a.kickoff_ts ? Date.parse(a.kickoff_ts) : 9e15;
+    var tb = b.kickoff_ts ? Date.parse(b.kickoff_ts) : 9e15;
+    return ta - tb;
+  });
+
+  if (gateNote) {
+    if (blocked) {
+      gateNote.className = 'simple-gate-note';
+      gateNote.textContent = 'Heads-up: Our walk-forward backtest says this model does NOT beat sharp bookmakers (' + (predictionsData.verdict || 'EDGE_REFUTED') + '). These probabilities are for research and learning only — do not treat them as betting tips.';
+    } else {
+      gateNote.className = 'simple-gate-note open';
+      gateNote.textContent = 'Backtest gates are open — verify live order book before doing anything with real money.';
+    }
+  }
+
+  if (!rows.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-title">No matches match your filters</div><div class="empty-desc">Try unchecking Upcoming only / Favorites only or running the pipeline.</div></div>';
+    return;
+  }
+
+  grid.innerHTML = rows.slice(0, 60).map(function (r) {
+    var pm = Number(r.pm_prob || 0);
+    var sharp = r.shin_sharp_prob !== null && r.shin_sharp_prob !== undefined ? Number(r.shin_sharp_prob) : null;
+    var ml = r.ml_model_prob !== null && r.ml_model_prob !== undefined ? Number(r.ml_model_prob) : null;
+    var blended = Number(r.blended_prob !== undefined && r.blended_prob !== null ? r.blended_prob : pm);
+    var pmPct = (pm * 100).toFixed(1);
+    var sharpPct = sharp !== null ? (sharp * 100).toFixed(1) : null;
+    var blendPct = (blended * 100).toFixed(1);
+    var edge = r.edge_pp !== null && r.edge_pp !== undefined ? Number(r.edge_pp).toFixed(1) : null;
+    var evT = r.ev_taker_cents !== null && r.ev_taker_cents !== undefined ? Number(r.ev_taker_cents).toFixed(2) : null;
+
+    var sentence = '<strong>Polymarket crowd says ' + pmPct + '% chance.</strong> ';
+    if (sharp !== null) {
+      sentence += 'Sharp bookmakers fair estimate is ' + sharpPct + '%. ';
+    } else {
+      sentence += 'No live sharp bookmaker line configured yet, so model uses market baseline. ';
+    }
+    sentence += 'Our blended research estimate is <strong>' + blendPct + '%</strong>. ';
+    if (edge !== null) {
+      sentence += (Number(edge) >= 0 ? 'Raw edge: +' + edge + ' pts. ' : 'Raw edge: ' + edge + ' pts. ');
+    }
+    if (evT !== null) {
+      sentence += 'After fees/spread, expected value is ' + evT + '¢ per $1 share. ';
+    }
+    sentence += '<br><em>Plain status: ' + plainStatusText(r.status, blocked) + '.</em>';
+
+    return '<div class="simple-card">' +
+      '<div class="simple-card-head">' +
+        '<div>' +
+          '<div class="simple-match-title">' + esc(r.fixture) + '</div>' +
+          '<div class="simple-meta">' + esc(r.league || 'SPORTS') + ' · ' + esc(fmtTs(r.kickoff_ts)) + '</div>' +
+        '</div>' +
+        statusBadge(r.status) +
+      '</div>' +
+      '<div class="simple-prob-row">' +
+        '<div class="simple-prob-box">' +
+          '<div class="simple-prob-label">Polymarket crowd</div>' +
+          '<div class="simple-prob-val accent">' + pmPct + '%</div>' +
+          '<div class="simple-prob-bar"><div class="simple-prob-bar-inner" style="width:' + Math.min(100, Math.max(0, pm * 100)) + '%"></div></div>' +
+        '</div>' +
+        '<div class="simple-prob-box">' +
+          '<div class="simple-prob-label">Our blended model</div>' +
+          '<div class="simple-prob-val sharp">' + blendPct + '%</div>' +
+          '<div class="simple-prob-bar"><div class="simple-prob-bar-inner sharp" style="width:' + Math.min(100, Math.max(0, blended * 100)) + '%"></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="simple-explain">' + sentence + '</div>' +
+      '<div class="simple-card-foot">' +
+        '<span>Confidence: ' + (r.confidence !== null && r.confidence !== undefined ? r.confidence : '—') + '/100</span>' +
+        '<span>' + (r.ev_maker_cents !== null && r.ev_maker_cents !== undefined ? ('Maker EV: ' + Number(r.ev_maker_cents).toFixed(2) + '¢') : 'Maker EV: —') + '</span>' +
+      '</div>' +
+      '<details><summary>Show raw data</summary><pre>' + esc(JSON.stringify(r, null, 2)) + '</pre></details>' +
+    '</div>';
+  }).join('');
+}
