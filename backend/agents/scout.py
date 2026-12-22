@@ -1,67 +1,140 @@
-"""Scout agent — fetch live Polymarket markets + register source health."""
+"""Scout agent — fetch live Polymarket sports markets + register source health."""
 from __future__ import annotations
 import json
-from datetime import datetime, timezone
 from backend.db import upsert_source, upsert_market, wipe_markets
-from backend.fetchers.polymarket import get_markets, get_price_history, CLOB_BOOK, GAMMA_MARKETS, DATA_API_HISTORY
+from backend.fetchers.polymarket import (
+    get_sports_markets, CLOB_BOOK, GAMMA_MARKETS, GAMMA_EVENTS, DATA_API_HISTORY
+)
 from backend.agents.base import PipelineContext, now_iso
 
-SPORTS_TAG_SLUGS = {
-    "sports", "football", "soccer", "nfl", "nba", "mlb", "nhl", "tennis",
-    "mma", "ufc", "boxing", "cricket", "rugby", "golf", "f1", "motorsport",
-    "epl", "premier-league", "champions-league", "la-liga", "serie-a",
-    "bundesliga", "ligue-1", "mls",
-}
 NON_SPORTS_HINTS = (
     "presidential", "president", "election", "nomination", "senate", "governor",
-    "mayor", "oscar", "grammy", "award", "time person", "nobel", "prime minister",
+    "mayor", "oscar", "grammy", "time person", "nobel", "prime minister",
     "ceasefire", "invade", "nuclear", "executive order", "impeach", "cabinet",
-    "democratic", "republican", "candidate", "poll",
+    "democratic", "republican", "candidate", "poll", "bitcoin", "ethereum",
+    "crypto", "fed rate", "inflation", "gdp",
 )
+LEAGUE_HINTS = [
+    ("EPL", ("premier league", "epl", "e0")),
+    ("UCL", ("champions league", "ucl")),
+    ("LaLiga", ("la liga", "laliga")),
+    ("Bundesliga", ("bundesliga",)),
+    ("SerieA", ("serie a", "seriea")),
+    ("Ligue1", ("ligue 1", "ligue1")),
+    ("MLS", ("mls",)),
+    ("NFL", ("nfl", "super bowl")),
+    ("NBA", ("nba", "basketball")),
+    ("MLB", ("mlb", "baseball")),
+    ("NHL", ("nhl", "hockey")),
+    ("Tennis", ("tennis", "atp", "wta")),
+    ("UFC", ("ufc", "mma")),
+]
+
+
+def _json_list(val):
+    if isinstance(val, list):
+        return val
+    if isinstance(val, str):
+        try:
+            v = json.loads(val)
+            return v if isinstance(v, list) else []
+        except Exception:
+            return []
+    return []
+
+
+EXCLUDE_MARKET_HINTS = (
+    "exact score", "correct score", "halftime", "half time", "1st half", "2nd half",
+    "first half", "second half", "total goals", "both teams", "btts", "over ",
+    "under ", "spread", "handicap", "corners", "cards", "booking", "player",
+    "assist", "scorer", "first goal", "last goal", "method of victory",
+    "by decision", "by ko", "by tko", "by submission", "round ", "distance",
+    "clean sheet", "odd/even", "win to nil", "to score", "anytime",
+)
+
+
+def _is_moneyline_market(m: dict) -> bool:
+    q = (m.get("question") or "").lower().strip()
+    if not q:
+        return False
+    if any(h in q for h in EXCLUDE_MARKET_HINTS):
+        return False
+    if "draw" in q:
+        return True
+    if " win" in q or q.endswith("win?") or " win on " in q:
+        return True
+    if "beat" in q:
+        return True
+    if "winner" in q and "method" not in q:
+        return True
+    return False
+
+
+def _infer_league(m: dict) -> str:
+    blob = " ".join([
+        str(m.get("question") or ""),
+        str(m.get("_event_title") or ""),
+        str(m.get("_event_slug") or ""),
+        " ".join(m.get("_event_tags") or []),
+    ]).lower()
+    for league, kws in LEAGUE_HINTS:
+        if any(k in blob for k in kws):
+            return league
+    return "SPORTS"
 
 
 def _is_sports_market(m: dict) -> bool:
     q = (m.get("question") or "").lower()
-    if not q or any(h in q for h in NON_SPORTS_HINTS):
+    e_title = (m.get("_event_title") or "").lower()
+    e_slug = (m.get("_event_slug") or "").lower()
+    tags = [str(t).lower() for t in (m.get("_event_tags") or [])]
+    blob = f"{q} {e_title} {e_slug} {' '.join(tags)}"
+    if not q:
         return False
-    tags = m.get("tags") or []
-    for t in tags:
-        if isinstance(t, dict):
-            slug = (t.get("slug") or t.get("label") or "").lower()
-        elif isinstance(t, str):
-            slug = t.lower()
-        else:
-            slug = ""
-        if any(s in slug for s in SPORTS_TAG_SLUGS):
-            return True
-    category = (m.get("category") or "").lower()
-    if any(s in category for s in SPORTS_TAG_SLUGS):
+    if any(h in blob for h in NON_SPORTS_HINTS):
+        return False
+    # If fetched from a sports tag slug, trust it unless non-sports hint matched
+    sports_tag_hit = any(t in {
+        "sports", "soccer", "football", "epl", "premier-league", "champions-league",
+        "la-liga", "serie-a", "bundesliga", "ligue-1", "mls", "nfl", "nba", "mlb",
+        "nhl", "tennis", "ufc", "mma", "boxing", "f1",
+    } for t in tags)
+    if sports_tag_hit:
         return True
-    if (" vs " in q or " vs. " in q or " v " in q) and "?" not in q:
+    # Otherwise look for matchup/win phrasing in sports context
+    if any(kw in blob for kw in (
+        "premier league", "champions league", "la liga", "serie a", "bundesliga",
+        "ligue 1", "nfl", "nba", "mlb", "nhl", " vs ", " vs. ", " beat ",
+    )):
         return True
-    for kw in ("premier league", "champions league", "la liga", "serie a",
-               "bundesliga", "ligue 1", "nfl", "nba"):
-        if kw in q:
-            return True
     return False
 
 
 async def run(ctx: PipelineContext) -> dict:
-    await ctx.send("scout", "working", 5, "fetching Polymarket markets")
-    upsert_source("polymarket_gamma", GAMMA_MARKETS, "working", now_iso())
+    await ctx.send("scout", "working", 5, "fetching Polymarket sports events")
+    upsert_source("polymarket_gamma", GAMMA_EVENTS, "working", now_iso())
 
     try:
-        raw = get_markets(limit=200, offset=0, active=True)
-        sports = [m for m in raw if _is_sports_market(m)]
-        upsert_source("polymarket_gamma", GAMMA_MARKETS, "ok", now_iso(),
-                      row_count=len(sports), error=None,
-                      notes=f"{len(raw)} total, {len(sports)} sports-related")
+        raw_markets, stats = get_sports_markets()
+        sports_all = [m for m in raw_markets if _is_sports_market(m)]
+        sports = [m for m in sports_all if _is_moneyline_market(m)]
+        note = (f"tags_ok={stats.get('tags_ok')}/{stats.get('tags_queried')} "
+                f"events={stats.get('events_total')} markets_raw={stats.get('markets_total')} "
+                f"sports_matched={len(sports_all)} moneyline={len(sports)}")
+        if stats.get("errors"):
+            note += f" errors={len(stats['errors'])}"
+        upsert_source(
+            "polymarket_gamma", GAMMA_EVENTS,
+            "ok" if sports else "working",
+            now_iso(), row_count=len(sports), error=None, notes=note
+        )
     except Exception as e:
-        upsert_source("polymarket_gamma", GAMMA_MARKETS, "error", now_iso(),
-                      error=str(e), notes="fetch failed")
-        await ctx.send("scout", "error", 10, "gamma fetch failed", detail=str(e), level="error")
-        ctx.results["markets"] = []
-        return {"markets": [], "error": str(e)}
+        upsert_source("polymarket_gamma", GAMMA_EVENTS, "error", now_iso(),
+                      error=str(e), notes="sports fetch failed")
+        await ctx.send("scout", "error", 10, "gamma sports fetch failed",
+                       detail=str(e), level="error")
+        ctx.results["markets"] = 0
+        return {"markets": 0, "error": str(e)}
 
     upsert_source("polymarket_price_history", DATA_API_HISTORY, "unverified", now_iso(),
                   notes="called per-market on demand")
@@ -70,45 +143,38 @@ async def run(ctx: PipelineContext) -> dict:
     upsert_source("the_odds_api", "https://api.the-odds-api.com", "unverified", None,
                   notes="no key configured; live sharp source unavailable")
 
-    await ctx.send("scout", "working", 40, f"fetched {len(sports)} sports markets")
+    await ctx.send("scout", "working", 40,
+                   f"fetched {len(sports)} sports markets across tags",
+                   detail=note)
 
     wipe_markets()
     ingested = 0
-    for m in sports[:120]:
+    for m in sports[:150]:
         try:
             q = (m.get("question") or "").strip()
             if not q:
                 continue
-            tokens = m.get("clobTokenIds")
-            if isinstance(tokens, str):
-                try:
-                    tokens = json.loads(tokens)
-                except Exception:
-                    tokens = [tokens]
-            token_id = tokens[0] if isinstance(tokens, list) and tokens else None
-
-            prices = m.get("outcomePrices")
-            if isinstance(prices, str):
-                try:
-                    prices = json.loads(prices)
-                except Exception:
-                    prices = []
+            tokens = _json_list(m.get("clobTokenIds"))
+            token_id = str(tokens[0]) if tokens else None
+            prices = _json_list(m.get("outcomePrices"))
+            outcomes = _json_list(m.get("outcomes"))
             pm_price = None
-            if isinstance(prices, list) and prices:
+            if prices:
                 try:
                     pm_price = float(prices[0])
                 except Exception:
                     pm_price = None
-
-            end_date = m.get("endDate") or m.get("endDateIso")
-            market_id = m.get("id") or m.get("conditionId") or q[:40]
+            end_date = (m.get("gameStartTime") or m.get("endDate")
+                        or m.get("_event_start"))
+            market_id = str(m.get("id") or m.get("conditionId") or q[:40])
+            league = _infer_league(m)
 
             rec = {
-                "match_id": str(market_id),
+                "match_id": market_id,
                 "fixture": q,
-                "league": "UNKNOWN",
+                "league": league,
                 "kickoff_ts": end_date,
-                "pm_token_id": str(token_id) if token_id else None,
+                "pm_token_id": token_id,
                 "pm_price": pm_price,
                 "pm_prob": pm_price,
                 "pm_ts": m.get("updatedAt") or now_iso(),
@@ -124,8 +190,8 @@ async def run(ctx: PipelineContext) -> dict:
                 "confidence": 20,
                 "status": "EXCLUDED_NO_SHARP_LINE",
                 "venue": "global",
-                "flags": ["live_fetch"],
-                "source_urls": [GAMMA_MARKETS],
+                "flags": ["live_sports_fetch"] + ([f"outcomes={outcomes}"] if outcomes else []),
+                "source_urls": [GAMMA_EVENTS],
                 "unverified": ["no_live_sharp_source"],
             }
             upsert_market(rec)
@@ -134,7 +200,7 @@ async def run(ctx: PipelineContext) -> dict:
             await ctx.send("scout", "working", 50, "ingest row failed",
                            detail=str(e), level="warn")
 
-    await ctx.send("scout", "passed", 100, f"ingested {ingested} live markets",
+    await ctx.send("scout", "passed", 100, f"ingested {ingested} live sports markets",
                    detail=f"rows_in_db={ingested}")
     ctx.results["markets"] = ingested
     return {"ingested": ingested}

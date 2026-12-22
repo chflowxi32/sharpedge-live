@@ -6,7 +6,8 @@ import os
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.db import (
     init_db, get_sources, get_markets, get_market_by_id,
@@ -17,6 +18,8 @@ from backend.fetchers.polymarket import get_book
 from backend.models.registry import load_registry
 
 app = FastAPI(title="SharpEdge Live", version="0.3.0")
+FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
@@ -275,3 +278,25 @@ async def agents_stream(request: Request):
                 continue
             yield f"event: {evt['event']}\ndata: {json.dumps(evt['data'])}\n\n"
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+@app.get("/")
+def _serve_index():
+    idx = os.path.join(FRONTEND_DIR, "index.html")
+    if os.path.exists(idx):
+        return FileResponse(idx)
+    return JSONResponse(status_code=404, content={"error": "frontend_not_built"})
+
+
+if os.path.isdir(FRONTEND_DIR):
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+@app.post("/api/cache/wipe")
+def cache_wipe():
+    from backend.db import wipe_markets
+    wipe_markets()
+    if os.path.exists("data/predictions.json"):
+        try:
+            os.remove("data/predictions.json")
+        except Exception:
+            pass
+    return {"status": "ok", "ts": now_iso()}

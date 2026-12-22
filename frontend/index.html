@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharpEdge Live — Polymarket EV Screener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark">◈</span>
+    <div class="brand-text">
+      <div class="brand-name">SharpEdge Live</div>
+      <div class="brand-tag">Polymarket Sports EV Screener · Walk-Forward Auditor</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="verdict-pill" class="pill pill-neutral">VERDICT · —</span>
+    <span id="live-dot" class="live-dot" title="SSE connection"></span>
+    <span id="utc-clock" class="mono muted">--:--:-- UTC</span>
+  </div>
+</header>
+
+<div class="disclaimer-banner">
+  <span class="disc-icon">⚠</span>
+  <span><strong>Research output.</strong> Not betting advice. Verify live order book before any action.</span>
+</div>
+
+<div id="gate-banner" class="gate-banner hidden">
+  <div class="gate-banner-left">
+    <span class="gate-icon">⛔</span>
+    <div>
+      <div class="gate-banner-title">HARD GATE BLOCKED — PROMOTIONS DISABLED</div>
+      <div id="gate-reasons" class="gate-banner-reasons"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="gatherer"><span class="tab-num">01</span> DATA GATHERER</button>
+  <button class="tab" data-tab="backtest"><span class="tab-num">02</span> BACKTEST &amp; TRAINING</button>
+  <button class="tab" data-tab="predictions"><span class="tab-num">03</span> TODAY'S PREDICTIONS</button>
+</nav>
+
+<main class="tab-content">
+
+  <section id="panel-gatherer" class="tab-panel active">
+    <div class="section-header">
+      <h2>Source Health</h2>
+      <div class="section-actions">
+        <button id="btn-refetch" class="btn">↻ Refetch Sources</button>
+        <button id="btn-wipe" class="btn btn-danger-ghost">✕ Wipe Cache</button>
+      </div>
+    </div>
+    <div id="sources-grid" class="sources-grid"></div>
+
+    <div class="section-header">
+      <h2>Fetched Fixtures</h2>
+      <span id="matches-count" class="muted mono">—</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="matches-table">
+        <thead>
+          <tr>
+            <th>Fixture</th>
+            <th>League</th>
+            <th>Kickoff (UTC)</th>
+            <th>PM Prob</th>
+            <th>Sharp Book</th>
+            <th>Sharp Odds</th>
+            <th>Δt (s)</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="matches-tbody">
+          <tr><td colspan="8" class="empty-row">No data. Click ▶ Run Full Pipeline below.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="panel-backtest" class="tab-panel">
+    <div id="backtest-content">
+      <div class="empty-state">
+        <div class="empty-icon">◔</div>
+        <div class="empty-title">No backtest data yet</div>
+        <div class="empty-desc">Click ▶ Run Full Pipeline below to run expanding-window walk-forward on real EPL data.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-predictions" class="tab-panel">
+    <div class="filter-bar">
+      <label>League
+        <select id="filter-league">
+          <option value="">All</option>
+          <option value="EPL">EPL</option>
+          <option value="LaLiga">LaLiga</option>
+          <option value="Bundesliga">Bundesliga</option>
+          <option value="SerieA">SerieA</option>
+          <option value="Ligue1">Ligue1</option>
+          <option value="UCL">UCL</option>
+          <option value="MLS">MLS</option>
+        </select>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="filter-favorites">
+        Favorites only
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="filter-hide-excluded" checked>
+        Hide excluded
+      </label>
+      <label>Min edge (pp)
+        <input type="number" id="filter-min-edge" value="0" step="0.5" min="0" max="20">
+      </label>
+      <button id="btn-refresh-predictions" class="btn">↻ Refresh</button>
+    </div>
+    <div id="predictions-summary" class="predictions-summary"></div>
+    <div class="table-wrap">
+      <table class="data-table" id="predictions-table">
+        <thead>
+          <tr>
+            <th>Match</th>
+            <th>Kickoff</th>
+            <th>PM Prob</th>
+            <th>Shin Sharp</th>
+            <th>ML Model</th>
+            <th>Blended</th>
+            <th>Edge (pp)</th>
+            <th>EV Taker (¢)</th>
+            <th>EV Maker (¢)</th>
+            <th>Conf</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="predictions-tbody">
+          <tr><td colspan="12" class="empty-row">No predictions yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer class="agent-console" id="agent-console">
+  <div class="console-header">
+    <div class="console-title">
+      <span class="pulse-dot" id="pulse-dot"></span>
+      <span>AGENT PIPELINE · LIVE</span>
+      <span id="console-status" class="mono muted">idle</span>
+    </div>
+    <div class="console-controls">
+      <button id="btn-pipeline" class="btn btn-primary">▶ Run Full Pipeline</button>
+      <button id="btn-retrain" class="btn">⟳ Retrain</button>
+      <button id="btn-run-backtest" class="btn">⏱ Run Backtest</button>
+      <button id="btn-toggle-console" class="btn btn-icon" title="Toggle console">▾</button>
+    </div>
+  </div>
+  <div class="agent-cards" id="agent-cards"></div>
+  <div class="console-log" id="console-log">
+    <div class="log-empty">Waiting for pipeline…</div>
+  </div>
+</footer>
+
+<div id="inspector-modal" class="modal-backdrop hidden">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div>
+        <div id="modal-title" class="modal-title">Match Inspector</div>
+        <div id="modal-subtitle" class="modal-subtitle muted mono"></div>
+      </div>
+      <button id="modal-close" class="btn btn-icon">✕</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
