@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Local DB & secrets
+data/*.db
+data/*.db-journal
+.env
