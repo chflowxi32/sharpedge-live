@@ -1,0 +1,130 @@
+{
+  "verdict": "EDGE_REFUTED",
+  "reason": "brier_delta_ci_negative",
+  "hard_gate_blocked": true,
+  "what_would_change": "Model loses to closing line (Brier delta CI [-0.00267, -0.00065], ROI -10.2%, CLV -3.62c). Need materially better features or accept refuted state.",
+  "underdog_bias": {
+    "favorite_edge_pp": 0.933,
+    "underdog_edge_pp": -0.472,
+    "ratio": 0.0,
+    "gate": 1.5,
+    "triggered": false
+  },
+  "pooled": {
+    "n_rows": 1120,
+    "n_filtered_trades": 392,
+    "n_filtered_trades_gate": 500,
+    "n_filtered_shortfall": 108,
+    "brier_model": 0.1921,
+    "brier_market": 0.19043,
+    "brier_delta": -0.00167,
+    "brier_delta_ci95": [
+      -0.00267,
+      -0.00065
+    ],
+    "roi_net_pct": -10.197,
+    "roi_net_pct_ci95": [
+      -22.08649,
+      1.23913
+    ],
+    "clv_cents": -3.623,
+    "ece": 0.0195
+  },
+  "leakage_audit": {
+    "same_match": "PASS",
+    "cross_period": "PASS",
+    "as_of_join": "PASS"
+  },
+  "models": [
+    {
+      "version": "v1",
+      "desc": "Elo + Shin baseline",
+      "oos_brier": 0.19179,
+      "weight": 0.4
+    },
+    {
+      "version": "v2",
+      "desc": "Calibrated logistic tilt",
+      "oos_brier": 0.19247,
+      "weight": 0.6
+    },
+    {
+      "version": "v3",
+      "desc": "Poisson / Dixon-Coles",
+      "oos_brier": 0.20059,
+      "weight": 0.0
+    }
+  ],
+  "folds": [
+    {
+      "fold": 1,
+      "train_seasons": [
+        "2223"
+      ],
+      "test_season": "2324",
+      "n_rows": 380,
+      "n_filtered_trades": 145,
+      "brier_model": 0.17735,
+      "brier_market": 0.17507,
+      "brier_delta": -0.00228,
+      "log_loss_model": 0.90699,
+      "ece": 0.01566,
+      "roi_net_pct": -14.788,
+      "clv_cents": -3.266,
+      "beta": 0.4,
+      "weights": [
+        0.4,
+        0.6,
+        0.0
+      ]
+    },
+    {
+      "fold": 2,
+      "train_seasons": [
+        "2223",
+        "2324"
+      ],
+      "test_season": "2425",
+      "n_rows": 380,
+      "n_filtered_trades": 156,
+      "brier_model": 0.19387,
+      "brier_market": 0.19176,
+      "brier_delta": -0.00211,
+      "log_loss_model": 0.97346,
+      "ece": 0.02697,
+      "roi_net_pct": -7.201,
+      "clv_cents": -3.539,
+      "beta": 0.3,
+      "weights": [
+        0.4,
+        0.6,
+        0.0
+      ]
+    },
+    {
+      "fold": 3,
+      "train_seasons": [
+        "2223",
+        "2324",
+        "2425"
+      ],
+      "test_season": "2526",
+      "n_rows": 360,
+      "n_filtered_trades": 91,
+      "brier_model": 0.20581,
+      "brier_market": 0.20524,
+      "brier_delta": -0.00057,
+      "log_loss_model": 1.02553,
+      "ece": 0.03827,
+      "roi_net_pct": -8.019,
+      "clv_cents": -4.338,
+      "beta": 0.05,
+      "weights": [
+        0.4,
+        0.6,
+        0.0
+      ]
+    }
+  ],
+  "ran_ts": "2026-12-22T17:15:31.139736+00:00"
+}

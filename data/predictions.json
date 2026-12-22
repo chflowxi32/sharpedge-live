@@ -1,0 +1,13 @@
+{
+  "generated_ts": "2026-12-22T17:17:47.137552+00:00",
+  "date_window": "today+48h",
+  "verdict": "EDGE_REFUTED",
+  "hard_gate": {
+    "blocked": true,
+    "reasons": [
+      "verdict_refuted"
+    ],
+    "live_verify_disabled": true
+  },
+  "rows": []
+}

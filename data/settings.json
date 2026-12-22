@@ -1,0 +1,19 @@
+{
+  "venue_default": "global",
+  "half_spread_cents": 0.5,
+  "min_edge_pp": 3.0,
+  "max_ts_skew_s": 60,
+  "n_filtered_trade_gate": 500,
+  "underdog_bias_gate": 1.5,
+  "favorites_only": false,
+  "odds_api_key_set": false,
+  "leagues_enabled": [
+    "EPL",
+    "LaLiga",
+    "Bundesliga",
+    "SerieA",
+    "Ligue1",
+    "UCL",
+    "MLS"
+  ]
+}
