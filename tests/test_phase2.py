@@ -59,3 +59,10 @@ def test_run_backtest_on_real_fixtures():
     }
     assert res["leakage_audit"]["cross_period"] == "PASS"
     assert res["pooled"]["n_filtered_trades"] >= 0
+
+
+def test_refuted_regardless_of_low_n():
+    """Refutation wins over INSUFFICIENT_SAMPLE when metrics are clearly negative."""
+    v, r = decide_verdict(214, [-0.005, -0.001], -0.1, True, False)
+    assert v == "EDGE_REFUTED"
+    assert "ci_negative" in r

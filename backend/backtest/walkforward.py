@@ -229,13 +229,30 @@ def underdog_bias_from_edges(fav_edges, dog_edges):
     }
 
 
+
+def _what_would_change(verdict, pooled, ci_delta, bias):
+    if verdict == "EDGE_REFUTED":
+        return (f"Model loses to closing line (Brier delta CI {ci_delta}, "
+                f"ROI {round(pooled['roi_net_pct'], 2)}%, CLV {round(pooled['clv_cents'], 2)}c). "
+                f"Need materially better features or accept refuted state.")
+    if verdict == "INSUFFICIENT_SAMPLE":
+        short = max(0, N_GATE - pooled["n_filtered_trades"])
+        return f"Increase N_filtered_trades from {pooled['n_filtered_trades']} to >= {N_GATE} (shortfall {short})."
+    if verdict == "EDGE_UNPROVEN":
+        return f"CI includes zero (brier_delta_ci95={ci_delta}); narrow CI or resolve underdog_bias={bias['ratio']}x."
+    return "All gates passed. Verify on fresh holdout before acting."
+
+
 def decide_verdict(n_filtered: int, ci_delta, clv_cents: float, leakage_ok: bool, underdog_triggered: bool):
-    if n_filtered < N_GATE:
-        return "INSUFFICIENT_SAMPLE", f"n_filtered_trades {n_filtered} < {N_GATE} (shortfall {N_GATE - n_filtered})"
+    # Refutation first — holds regardless of sample size
     if not leakage_ok:
         return "EDGE_REFUTED", "leakage_audit_failed"
-    if ci_delta[1] is None or ci_delta[1] <= 0:
-        return "EDGE_REFUTED", "brier_delta_ci_not_positive"
+    if ci_delta is not None and ci_delta[1] is not None and ci_delta[1] <= 0:
+        return "EDGE_REFUTED", "brier_delta_ci_negative"
+    # Sample gate
+    if n_filtered < N_GATE:
+        return "INSUFFICIENT_SAMPLE", f"n_filtered_trades {n_filtered} < {N_GATE} (shortfall {N_GATE - n_filtered})"
+    # Remaining plausibility checks
     if ci_delta[0] is None or ci_delta[0] <= 0:
         return "EDGE_UNPROVEN", "brier_delta_ci_includes_zero"
     if clv_cents <= 0:
@@ -294,7 +311,7 @@ def run_backtest(seasons=None, out_path: str = "data/backtest.json"):
     brier_deltas = [r["brier_delta"] for r in all_records]
     trade_rois = [t["profit"] for t in pooled["trades"]]
     ci_delta = bootstrap_mean_ci(brier_deltas)
-    ci_roi = bootstrap_mean_ci(trade_rois)
+    ci_roi = bootstrap_mean_ci([t["profit"] * 100.0 for t in pooled["trades"]])
 
     fav_edges = [r["edge_fav_pp"] for r in all_records]
     dog_edges = [r["edge_dog_pp"] for r in all_records]
@@ -323,11 +340,7 @@ def run_backtest(seasons=None, out_path: str = "data/backtest.json"):
         "ran_ts": datetime.now(timezone.utc).isoformat(),
         "verdict": verdict,
         "verdict_reason": reason,
-        "what_would_change": (
-            f"Increase N_filtered_trades from {pooled['n_filtered_trades']} to >= {N_GATE} "
-            f"(shortfall {max(0, N_GATE - pooled['n_filtered_trades'])}); "
-            f"resolve underdog_bias {bias['ratio']}x vs {UNDERDOG_GATE}x gate."
-        ),
+        "what_would_change": _what_would_change(verdict, pooled, ci_delta, bias),
         "folds": folds,
         "pooled": {
             "n_rows": pooled["n_rows"],
