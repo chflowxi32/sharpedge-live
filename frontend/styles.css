@@ -438,3 +438,41 @@ body {
 .muse-chat-footer input { flex: 1; background: #25272C; border: 1px solid #343740; color: #FFF; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
 
 .hidden { display: none !important; }
+
+/* --- Phase 8.1 fixes: full-size isometric room, non-overlapping rails, animation isolation --- */
+.iso-office-wrap {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  padding: 4px 8px;
+}
+.iso-svg {
+  width: 100%;
+  max-width: 780px;
+  height: auto;
+  max-height: 72vh;
+  display: block;
+  margin: 0 auto;
+  filter: drop-shadow(0 24px 36px rgba(17,24,39,0.18));
+}
+/* CSS animation transforms only on inner group so outer translate(x,y) stays intact */
+.bot-anim { transform-box: fill-box; transform-origin: center bottom; }
+.bot-anim.bot-working { animation: botBounce 0.9s ease-in-out infinite; }
+.bot-anim.bot-blocked { animation: botShake 0.5s ease-in-out infinite; }
+.bot-anim.bot-passed { animation: botRest 2.4s ease-in-out infinite; }
+.bot-group:hover .bot-anim { filter: brightness(1.08); }
+
+/* Keep verdict pill single-line */
+.pill-verdict { white-space: nowrap; font-size: 10.5px; padding: 6px 10px; }
+
+/* Left rail scrolls above Activity dock so Routines / Waiting are reachable */
+.left-rail { padding-bottom: 170px; }
+.activity-dock {
+  width: 240px;
+  max-height: 132px;
+  opacity: 0.96;
+}
