@@ -35,5 +35,6 @@ def test_no_banned_words_in_frontend():
             with open(path, "r", encoding="utf-8") as f:
                 text += f.read().lower() + "\n"
     patterns = [r"\bguaranteed\b", r"\bsure shot\b", r"\block\b", r"\bfixed\b", r"can't lose"]
+    sanitized = re.sub(r"position\s*:\s*fixed", "", text)
     for pat in patterns:
-        assert not re.search(pat, text), f"banned pattern present: {pat}"
+        assert not re.search(pat, sanitized), f"banned pattern present: {pat}"

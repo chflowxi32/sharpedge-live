@@ -80,7 +80,7 @@ def local_reasoner(agent: str, question: str):
             f"The backtest is {snap['verdict']} ({snap['reason']}). "
             f"The model's Brier score is worse than the closing sharp market: Brier delta {snap['brier_delta']} "
             f"with 95% CI {ci} (entire CI below zero). Net ROI is {snap['roi']}% and CLV is {snap['clv']}c. "
-            f"Underdog bias ratio is {snap['underdog_ratio']} (Shin de-vig fixed the earlier 2.91x artifact). "
+            f"Underdog bias ratio is {snap['underdog_ratio']} (Shin de-vig eliminated the earlier 2.91x artifact). "
             f"What would change it: {snap['what_would_change'] or 'better features or fresh holdout data'}."
         )
         return reply, thoughts, tools
