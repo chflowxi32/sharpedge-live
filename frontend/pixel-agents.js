@@ -20,11 +20,11 @@
 
   // Bot positions on the isometric floor / desks
   const POS = {
-    scout:       { x: 235, y: 252 },
-    sharp_quant: { x: 325, y: 252 },
-    trainer:     { x: 415, y: 252 },
-    auditor:     { x: 235, y: 304 },
-    gatekeeper:  { x: 365, y: 304 }
+    scout:       { x: 222, y: 244 },
+    sharp_quant: { x: 322, y: 244 },
+    trainer:     { x: 422, y: 244 },
+    auditor:     { x: 258, y: 294 },
+    gatekeeper:  { x: 376, y: 294 }
   };
 
   const state = {};
@@ -38,7 +38,7 @@
 
     // Tight viewBox so the room fills the SVG box
     wrap.innerHTML = `
-<svg class="iso-svg" viewBox="80 90 560 430" xmlns="http://www.w3.org/2000/svg">
+<svg class="iso-svg" viewBox="88 96 544 406" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="floorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#F9FAFB"/>
@@ -161,8 +161,8 @@
         </g>
         <text x="0" y="31" text-anchor="middle" fill="#111827" font-size="10.5" font-weight="700" font-family="Inter,sans-serif">${LABELS[a]}</text>
         <g class="bot-bubble-g" transform="translate(0, -34)">
-          <rect x="-38" y="-15" width="76" height="19" rx="5" fill="#18191C" opacity="0.94"/>
-          <text id="svg-step-${a}" class="iso-bubble" x="0" y="-2" text-anchor="middle" fill="#E5E7EB" font-size="9.5">Resting</text>
+          <rect x="-32" y="-14" width="64" height="17" rx="5" fill="#18191C" opacity="0.94"/>
+          <text id="svg-step-${a}" class="iso-bubble" x="0" y="-2" text-anchor="middle" fill="#E5E7EB" font-size="8.5">Resting</text>
         </g>
       </g>
     `;
@@ -199,7 +199,7 @@
       let label = st.step || st.status || 'Resting';
       if (st.thought && st.status === 'working') label = st.thought;
       else if (st.critique && (st.status === 'blocked' || st.status === 'error')) label = st.critique;
-      txt.textContent = String(label).slice(0, 18);
+      txt.textContent = String(label).slice(0, 14);
     }
   }
 

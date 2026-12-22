@@ -395,8 +395,31 @@ async function refreshAgentsState() {
     renderAgentCards();
   } catch (e) {}
 }
+
+async function refreshLogs() {
+  try {
+    const r = await fetch('/api/logs?limit=18');
+    const d = await r.json();
+    const rows = d.rows || [];
+    if (!rows.length) return;
+    const log = document.getElementById('console-log');
+    if (!log) return;
+    log.innerHTML = '<div class="activity-head">Activity</div>';
+    rows.forEach(function (row) {
+      const div = document.createElement('div');
+      div.className = 'log-line ' + (row.level || 'info');
+      const ts = (row.ts || '').slice(11, 19);
+      div.innerHTML = '<span class="log-ts">' + esc(ts) + '</span>' +
+        '<span class="log-agent">' + esc(row.agent || 'sys') + '</span>' +
+        '<span class="log-msg">' + esc(row.message || '') + '</span>';
+      log.appendChild(div);
+    });
+    log.scrollTop = log.scrollHeight;
+  } catch (e) {}
+}
+
 async function refreshAll() {
-  await Promise.allSettled([refreshSources(), refreshMatches(), refreshBacktest(), refreshPredictions(), refreshAgentsState()]);
+  await Promise.allSettled([refreshSources(), refreshMatches(), refreshBacktest(), refreshPredictions(), refreshAgentsState(), refreshLogs()]);
 }
 
 async function triggerPipeline() {

@@ -1,6 +1,6 @@
 {
-  "run_id": "9b0af9af-9c88-467f-8343-baa19daca8e3",
-  "ran_ts": "2026-12-22T18:14:01.179735+00:00",
+  "run_id": "816e439c-4742-4ccc-8caf-9b28c8b9ad2c",
+  "ran_ts": "2026-12-22T18:16:37.035269+00:00",
   "verdict": "EDGE_REFUTED",
   "verdict_reason": "brier_delta_ci_negative",
   "what_would_change": "Model loses to closing line (Brier delta CI [-0.00355, -0.0008], ROI -10.86%, CLV -3.41c). Need materially better features or accept refuted state.",
